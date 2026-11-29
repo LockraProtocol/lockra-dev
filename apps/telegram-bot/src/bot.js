@@ -38,6 +38,7 @@ export const COMMANDS = [
   { command: 'rank', description: 'Your Daily Prediction rank and badges' },
   { command: 'ranks', description: 'Daily Prediction leaderboard' },
   { command: 'streaks', description: 'GM streaks ranking in the group' },
+  { command: 'burners', description: 'Top $LOCKRA burners, all time and this week' },
   { command: 'me', description: 'Your GM streak and badges' },
   { command: 'raffle', description: 'Current raffle: tickets, burns and countdown' },
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
@@ -71,6 +72,7 @@ const HELP = [
   '<b>GM streaks</b>: say gm in the group every day. 7 days 🥉, 14 days 🥈, 30 days 🥇 + GM Legend title. Every day counts, no resets. /streaks · /me',
   '',
   '<b>Arena</b>: /arena for rock, paper, scissors duels in $LOCKRA and the champions board.',
+  '<b>Burners</b>: /burners for the top $LOCKRA burners, all time and this week. Top 5 posted every Sunday.',
   '',
   '<b>Raffle</b>: /raffle for tickets and the countdown.',
   '',
@@ -116,7 +118,7 @@ const ERRORS = {
  *   scores?: { vote: Function, leaderboardText: Function },
  * }} options
  */
-export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null }) {
+export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null }) {
   const seals = new Map(); // userId -> timestamps (ms), in memory only
   // Welcome: one message per burst of joins (raids stay quiet), the previous welcome is deleted.
   const welcomeState = new Map(); // chatId -> { at, messageId }
@@ -361,6 +363,11 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
         case 'top':
           if (!scores) return;
           return await reply(msg, await scores.leaderboardText());
+        case 'burners': {
+          if (!burners) return await reply(msg, '🔥 The burn leaderboard is not available right now.');
+          const html = await burners.board().catch((e) => { log(`burners: ${e.message}`); return null; });
+          return await reply(msg, html || '🔥 Could not load the burn history right now. Try again in a minute.', { link_preview_options: { is_disabled: true } });
+        }
         case 'arena':
           if (!arena) return await reply(msg, '⚔️ <b>LOCKRA Arena</b> is coming soon: rock, paper, scissors for $LOCKRA, settled on-chain.');
           return await reply(msg, await arena.board(), { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '⚔️ Play in the Arena', url: arena.site }]] } });
