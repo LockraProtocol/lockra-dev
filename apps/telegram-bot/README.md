@@ -85,6 +85,9 @@ Turn it on:
 | `ALERT_MEDIA` | No | GIF or video sent with each alert. Send it to the bot in a private chat and it replies with the exact value to use (`video:…` or `animation:…`). A direct URL also works. |
 | `BURN_MEDIA` | No | GIF or video for burn alerts, same format as `ALERT_MEDIA`. Defaults to `ALERT_MEDIA`. |
 | `ARENA_BURN_MEDIA` | No | GIF or video for Arena fee burns, same format as `ALERT_MEDIA`. Defaults to `BURN_MEDIA`. |
+| `BURNERS_CHAT_IDS` | No | Chats for the Sunday "top burners of the week" post. Defaults to `ALERT_CHAT_IDS`. Set `BURNERS_WEEKLY=0` to turn the post off. |
+| `BURNERS_HOUR` | No | Hour (CET) of the Sunday post. Default `20`. |
+| `BURNERS_FILE` | No | Remembers the last week posted. Defaults to `burners.json` next to the predictions file. |
 | `ALERT_BURNS` | No | Set to `false` to skip burn alerts. |
 | `BUY_URL`, `CHART_URL` | No | Buy button link (default: the token on fobo.fun) and an optional Chart button. Each alert also has a Tx button. |
 | `RAFFLE_URL`, `RAFFLE_TICKET` | No | Raffle link and tokens per ticket. Defaults: lockra.buzz/raffle, `50000`. |

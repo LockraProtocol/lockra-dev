@@ -17,6 +17,7 @@ import { open, seal } from 'lockra-sdk';
 import { createDaily, dailyFile, createDailyPrice } from '../src/daily.js';
 import { createSports } from '../src/sports.js';
 import { createArena, arenaFile } from '../src/arena.js';
+import { createBurners, burnersFile, runWeekly } from '../src/burners.js';
 
 const log = (msg) => console.log(`[lockra-bot] ${new Date().toISOString()} ${msg}`);
 
@@ -197,7 +198,17 @@ const arena = /^0x[0-9a-fA-F]{40}$/.test(arenaAddress) ? createArena({
   log,
 }) : null;
 if (arena) { arena.run({ signal: controller.signal }).catch((e) => log(`arena stopped: ${e.message}`)); log('arena alerts on'); }
-const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena });
+// Burn leaderboard from the explorer's history; weekly top burners posted on Sunday at BURNERS_HOUR (CET).
+const burners = createBurners({ explorer, token: tokenAddress, contracts: [arenaAddress], log });
+const burnersChats = (process.env.BURNERS_CHAT_IDS || process.env.ALERT_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+if (burnersChats.length && process.env.BURNERS_WEEKLY !== '0') {
+  runWeekly({
+    burners, chats: burnersChats, hour: Number(process.env.BURNERS_HOUR || 20), signal: controller.signal, log,
+    file: burnersFile(process.env.BURNERS_FILE || join(dirname(predictionsFile), 'burners.json')),
+    send: (chat_id, html) => telegram.call('sendMessage', { chat_id, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
+  }).catch((e) => log(`burners stopped: ${e.message}`));
+}
+const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners });
 
 log(`@${me.username} is running`);
 await telegram.poll(bot.handleUpdate, { signal: controller.signal, log });
