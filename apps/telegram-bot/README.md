@@ -11,7 +11,7 @@ Seal and open LOCKRA time capsules without leaving Telegram. Built on [lockra-sd
 | `/predict` | Private chat | Seal a prediction. It is announced sealed in the group and revealed there automatically when its time comes. |
 | `/leaderboard` | Anywhere | Best prediction callers, judged by the group (`/top` also works). |
 | `/raffle` | Anywhere | Raffle tickets, wallets, burned amount and countdown, live from the explorer. |
-| `/lockra` | Anywhere | $LOCKRA price, market cap, liquidity, volume and total burned (`/stats` also works). |
+| `/lockra` | Anywhere | $LOCKRA price, market cap, liquidity, volume, burns, Arena and quick links. |
 | `/help` | Anywhere | How LOCKRA works. |
 | `/chatid` | Anywhere | Shows the chat id, for setting up alerts. Not listed in the menu. |
 

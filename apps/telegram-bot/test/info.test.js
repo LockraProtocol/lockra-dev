@@ -130,7 +130,7 @@ describe('/stats extras', () => {
       burners: { summary: async () => ({ week: 1500n * E, burners: 7, top: { address: '0x' + 'a'.repeat(40), amount: 90000n * E } }) },
       arena: { site: 'https://lockra.buzz/arena', summary: async () => ({ games: 3, burned: 1500n * E, champion: { address: '0x' + 'b'.repeat(40), wins: 2 } }) },
     });
-    await bot.handleUpdate({ update_id: 1, message: { message_id: 1, chat: { id: 5, type: 'group' }, from: { id: 1 }, text: '/stats' } });
+    await bot.handleUpdate({ update_id: 1, message: { message_id: 1, chat: { id: 5, type: 'group' }, from: { id: 1 }, text: '/lockra' } });
     const p = calls.find((c) => c.text);
     assert.match(p.text, /🔥 <b>Burns<\/b>\nThis week: 1,500 \$LOCKRA\nTop burner: <code>0xaaaa…aaaa<\/code> · 90,000/);
     assert.match(p.text, /Games played: 3/);
