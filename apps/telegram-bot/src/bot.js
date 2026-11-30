@@ -146,7 +146,7 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
 
   const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
   const tokens = (u) => Number(u / 10n ** 18n).toLocaleString('en-US');
-  /** Burn and Arena lines appended to /stats. Each block is skipped when its data is unavailable. */
+  /** Burn and Arena lines appended to /lockra. Each block is skipped when its data is unavailable. */
   async function statsExtras() {
     const out = [];
     const b = burners ? await burners.summary().catch((e) => { log(`stats burners: ${e.message}`); return null; }) : null;
@@ -386,8 +386,7 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
         case 'learn':
           return await reply(msg, ABOUT, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🔒 Seal a capsule', url: 'https://lockra.buzz/seal' }, { text: '🛒 Buy $LOCKRA', url: buyUrl || `https://fobo.fun/?token=${token}` }]] } });
         case 'raffle':
-        case 'lockra':
-        case 'stats': {
+        case 'lockra': {
           if (!info) return;
           const raffleUrl = info.raffleUrl || 'https://lockra.buzz/raffle';
           let text = await info[cmd.name === 'raffle' ? 'raffle' : 'stats']().catch((e) => { log(`/${cmd.name}: ${e.message}`); return null; });
