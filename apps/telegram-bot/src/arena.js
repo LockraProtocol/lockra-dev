@@ -154,5 +154,12 @@ export function createArena(o) {
     }
   }
 
-  return { tick, board, run, site };
+  /** Numbers for /stats: games played, Arena fee burns and the player with the most wins. */
+  async function summary() {
+    const d = await o.file.load();
+    const top = Object.entries(d.players).sort((a, b) => b[1].wins - a[1].wins || (BigInt(b[1].won) > BigInt(a[1].won) ? 1 : -1))[0];
+    return { games: d.games, burned: BigInt(d.burned), champion: top && top[1].wins > 0 ? { address: top[0], wins: top[1].wins } : null };
+  }
+
+  return { tick, board, run, site, summary };
 }

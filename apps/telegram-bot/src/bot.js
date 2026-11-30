@@ -144,6 +144,18 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
     welcomeState.set(msg.chat.id, { at: now(), messageId: sent?.message_id });
   }
 
+  const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+  const tokens = (u) => Number(u / 10n ** 18n).toLocaleString('en-US');
+  /** Burn and Arena lines appended to /stats. Each block is skipped when its data is unavailable. */
+  async function statsExtras() {
+    const out = [];
+    const b = burners ? await burners.summary().catch((e) => { log(`stats burners: ${e.message}`); return null; }) : null;
+    if (b) out.push('', '🔥 <b>Burns</b>', `This week: ${tokens(b.week)} $LOCKRA`, b.top ? `Top burner: <code>${short(b.top.address)}</code> · ${tokens(b.top.amount)} $LOCKRA` : null, `Wallets that burned: ${b.burners}`, 'Full board: /burners');
+    const a = arena ? await arena.summary().catch((e) => { log(`stats arena: ${e.message}`); return null; }) : null;
+    if (a) out.push('', '⚔️ <b>Arena</b>', `Games played: ${a.games}`, `Burned by Arena fees: ${tokens(a.burned)} $LOCKRA`, a.champion ? `Champion: <code>${short(a.champion.address)}</code> · ${a.champion.wins} win${a.champion.wins === 1 ? '' : 's'}` : null, 'Board: /arena');
+    const lines = out.filter((l) => l != null);
+    return lines.length ? '\n' + lines.join('\n') : '';
+  }
   const reply = (msg, text, extra = {}) =>
     call('sendMessage', {
       chat_id: msg.chat.id,
@@ -378,8 +390,14 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
         case 'stats': {
           if (!info) return;
           const raffleUrl = info.raffleUrl || 'https://lockra.buzz/raffle';
-          const text = await info[cmd.name === 'raffle' ? 'raffle' : 'stats']().catch((e) => { log(`/${cmd.name}: ${e.message}`); return null; });
+          let text = await info[cmd.name === 'raffle' ? 'raffle' : 'stats']().catch((e) => { log(`/${cmd.name}: ${e.message}`); return null; });
           if (!text) return await reply(msg, 'Could not load the numbers right now. Please try again in a minute.');
+          if (cmd.name !== 'raffle') {
+            text += await statsExtras();
+            const kb = [[{ text: '🛒 Buy $LOCKRA', url: buyUrl || `https://fobo.fun/?token=${token}` }, { text: '🌐 Website', url: 'https://lockra.buzz' }]];
+            if (arena) kb.push([{ text: '⚔️ Play in the Arena', url: arena.site }]);
+            return await reply(msg, text, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: kb } });
+          }
           return await reply(msg, text, cmd.name === 'raffle' ? { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[info.raffleCancelled?.() ? { text: '🤝 See our collabs', url: 'https://lockra.buzz/collabs' } : info.raffleEnded?.() ? { text: '🏆 See the winner', url: raffleUrl } : { text: '🔥 Burn to enter', url: raffleUrl }]] } } : {});
         }
         case 'chatid':

@@ -79,7 +79,7 @@ export function createBurners(o) {
       let params = '';
       for (let page = 0; page < (o.maxPages || 100); page++) {
         const url = `${o.explorer}/api/v2/addresses/${DEAD}/token-transfers?type=ERC-20&filter=to&token=${o.token}${params}`;
-        const r = await doFetch(url, { headers: { accept: 'application/json' } });
+        const r = await doFetch(url, { headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; LockraBot/1.0; +https://lockra.buzz)' }, signal: AbortSignal.timeout(15_000) });
         if (!r.ok) throw new Error(`explorer ${r.status}`);
         const j = await r.json();
         burns.push(...parseItems(j.items, o.token));
@@ -123,7 +123,15 @@ export function createBurners(o) {
     ].join('\n');
   }
 
-  return { load, board, weekly };
+  /** Numbers for /stats: burned this week and the all-time top burner. */
+  async function summary() {
+    const burns = await load();
+    const all = rank(burns, { contracts });
+    const week = rank(burns, { contracts, sinceMs: weekStart(now()) });
+    return { week: week.total, burners: all.burners, top: all.rows[0] || null };
+  }
+
+  return { load, board, weekly, summary };
 }
 
 /** Tiny JSON file remembering the last week posted, so a restart never posts twice. */
