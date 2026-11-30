@@ -119,3 +119,28 @@ describe('/raffle and /stats commands', () => {
     assert.match(calls[0].text, /Could not load/);
   });
 });
+
+describe('/stats extras', () => {
+  test('adds burns, Arena and buttons when available', async () => {
+    const calls = [];
+    const E = 10n ** 18n;
+    const bot = createBot({
+      call: async (m, p) => { calls.push(p); return {}; }, username: 'B',
+      info: { stats: async () => '📊 S' },
+      burners: { summary: async () => ({ week: 1500n * E, burners: 7, top: { address: '0x' + 'a'.repeat(40), amount: 90000n * E } }) },
+      arena: { site: 'https://lockra.buzz/arena', summary: async () => ({ games: 3, burned: 1500n * E, champion: { address: '0x' + 'b'.repeat(40), wins: 2 } }) },
+    });
+    await bot.handleUpdate({ update_id: 1, message: { message_id: 1, chat: { id: 5, type: 'group' }, from: { id: 1 }, text: '/stats' } });
+    const p = calls.find((c) => c.text);
+    assert.match(p.text, /🔥 <b>Burns<\/b>\nThis week: 1,500 \$LOCKRA\nTop burner: <code>0xaaaa…aaaa<\/code> · 90,000/);
+    assert.match(p.text, /Games played: 3/);
+    assert.match(p.text, /Champion: <code>0xbbbb…bbbb<\/code> · 2 wins/);
+    assert.equal(p.reply_markup.inline_keyboard[1][0].url, 'https://lockra.buzz/arena');
+  });
+  test('works without burners or arena', async () => {
+    const calls = [];
+    const bot = createBot({ call: async (m, p) => { calls.push(p); return {}; }, username: 'B', info: { stats: async () => '📊 S' } });
+    await bot.handleUpdate({ update_id: 1, message: { message_id: 1, chat: { id: 5, type: 'group' }, from: { id: 1 }, text: '/lockra' } });
+    assert.equal(calls.find((c) => c.text).text, '📊 S');
+  });
+});
