@@ -88,6 +88,8 @@ Turn it on:
 | `BURNERS_CHAT_IDS` | No | Chats for the Sunday "top burners of the week" post. Defaults to `ALERT_CHAT_IDS`. Set `BURNERS_WEEKLY=0` to turn the post off. |
 | `BURNERS_HOUR` | No | Hour (CET) of the Sunday post. Default `20`. |
 | `BURNERS_FILE` | No | Remembers the last week posted. Defaults to `burners.json` next to the predictions file. |
+| `NEWYEAR_CHAT_IDS` | No | Chats where the 2027 Capsule count and the midnight reveals are posted. Defaults to `ALERT_CHAT_IDS`. `NEWYEAR=0` turns it off. |
+| `NEWYEAR_FILE` | No | Where 2027 capsules are kept until midnight. Defaults to `newyear.json` next to the predictions file. Use a Railway volume so they survive redeploys. |
 | `ALERT_BURNS` | No | Set to `false` to skip burn alerts. |
 | `BUY_URL`, `CHART_URL` | No | Buy button link (default: the token on fobo.fun) and an optional Chart button. Each alert also has a Tx button. |
 | `RAFFLE_URL`, `RAFFLE_TICKET` | No | Raffle link and tokens per ticket. Defaults: lockra.buzz/raffle, `50000`. |

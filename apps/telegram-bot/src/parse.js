@@ -50,7 +50,7 @@ export function findCapsule(text) {
 
 /** Split "/command@bot rest" into its parts. Returns null for non-commands. */
 export function parseCommand(text, botUsername) {
-  const m = /^\/([a-z_]+)(?:@([a-z0-9_]+))?(?:\s+([\s\S]*))?$/i.exec(String(text || '').trim());
+  const m = /^\/([a-z0-9_]+)(?:@([a-z0-9_]+))?(?:\s+([\s\S]*))?$/i.exec(String(text || '').trim());
   if (!m) return null;
   if (m[2] && botUsername && m[2].toLowerCase() !== botUsername.toLowerCase()) return null; // addressed to another bot
   return { name: m[1].toLowerCase(), args: (m[3] || '').trim() };
