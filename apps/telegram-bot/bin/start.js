@@ -18,6 +18,7 @@ import { createDaily, dailyFile, createDailyPrice } from '../src/daily.js';
 import { createSports } from '../src/sports.js';
 import { createArena, arenaFile } from '../src/arena.js';
 import { createBurners, burnersFile, runWeekly } from '../src/burners.js';
+import { createNewYear, newYearFile } from '../src/newyear.js';
 
 const log = (msg) => console.log(`[lockra-bot] ${new Date().toISOString()} ${msg}`);
 
@@ -208,7 +209,15 @@ if (burnersChats.length && process.env.BURNERS_WEEKLY !== '0') {
     send: (chat_id, html) => telegram.call('sendMessage', { chat_id, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true } }),
   }).catch((e) => log(`burners stopped: ${e.message}`));
 }
-const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners });
+// The 2027 Capsule: sealed in DMs, opened live in the group at midnight (NEWYEAR_CHAT_IDS, default the alert chats).
+const newyearChats = (process.env.NEWYEAR_CHAT_IDS || process.env.ALERT_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+const newyear = process.env.NEWYEAR !== '0' ? createNewYear({
+  call: telegram.call, chats: newyearChats, username: me.username, log,
+  at: process.env.NEWYEAR_AT ? Date.parse(process.env.NEWYEAR_AT) : undefined,
+  file: newYearFile(process.env.NEWYEAR_FILE || join(dirname(predictionsFile), 'newyear.json')),
+}) : null;
+newyear?.run({ signal: controller.signal }).catch((e) => log(`newyear stopped: ${e.message}`));
+const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear });
 
 log(`@${me.username} is running`);
 await telegram.poll(bot.handleUpdate, { signal: controller.signal, log });

@@ -39,6 +39,7 @@ export const COMMANDS = [
   { command: 'ranks', description: 'Daily Prediction leaderboard' },
   { command: 'streaks', description: 'GM streaks ranking in the group' },
   { command: 'burners', description: 'Top $LOCKRA burners, all time and this week' },
+  { command: '2027', description: 'Seal a message for 2027, opened live at midnight' },
   { command: 'me', description: 'Your GM streak and badges' },
   { command: 'raffle', description: 'Current raffle: tickets, burns and countdown' },
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
@@ -72,6 +73,7 @@ const HELP = [
   '<b>GM streaks</b>: say gm in the group every day. 7 days 🥉, 14 days 🥈, 30 days 🥇 + GM Legend title. Every day counts, no resets. /streaks · /me',
   '',
   '<b>Arena</b>: /arena for rock, paper, scissors duels in $LOCKRA and the champions board.',
+  '🎆 <b>2027 Capsule</b>: /2027 seals a message for the new year. I open them all live in the group at midnight.',
   '<b>Burners</b>: /burners for the top $LOCKRA burners, all time and this week. Top 5 posted every Sunday.',
   '',
   '<b>Raffle</b>: /raffle for tickets and the countdown.',
@@ -118,7 +120,7 @@ const ERRORS = {
  *   scores?: { vote: Function, leaderboardText: Function },
  * }} options
  */
-export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null }) {
+export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null, newyear = null }) {
   const seals = new Map(); // userId -> timestamps (ms), in memory only
   // Welcome: one message per burst of joins (raids stay quiet), the previous welcome is deleted.
   const welcomeState = new Map(); // chatId -> { at, messageId }
@@ -316,6 +318,7 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
   async function onStart(msg, args) {
     if (args === 'seal') return reply(msg, SEAL_USAGE);
     if (args === 'predict') return reply(msg, PREDICT_USAGE);
+    if (newyear && args === `y${newyear.year}`) { const r = await newyear.sealFor(msg, ''); return reply(msg, r.text, r.markup ? { reply_markup: r.markup } : {}); }
     return reply(msg, HELP);
   }
 
@@ -375,6 +378,17 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
         case 'top':
           if (!scores) return;
           return await reply(msg, await scores.leaderboardText());
+        case '2027':
+        case 'newyear': {
+          if (!newyear) return;
+          if (msg.chat.type === 'private') {
+            const r = cmd.args ? await newyear.sealFor(msg, cmd.args) : await newyear.status();
+            return await reply(msg, r.text, { link_preview_options: { is_disabled: true }, ...(r.markup ? { reply_markup: r.markup } : {}) });
+          }
+          if (cmd.args) await call('deleteMessage', { chat_id: msg.chat.id, message_id: msg.message_id }).catch(() => {}); // keep it secret
+          const st = await newyear.status();
+          return await call('sendMessage', { chat_id: msg.chat.id, text: (cmd.args ? 'Capsules are sealed in a private chat with me, so nobody sees them early 🤫\n\n' : '') + st.text, parse_mode: 'HTML', reply_markup: st.markup });
+        }
         case 'burners': {
           if (!burners) return await reply(msg, '🔥 The burn leaderboard is not available right now.');
           const html = await burners.board().catch((e) => { log(`burners: ${e.message}`); return null; });
