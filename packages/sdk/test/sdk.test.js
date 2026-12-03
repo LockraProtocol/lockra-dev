@@ -266,3 +266,22 @@ describe('wallet signatures', () => {
     assert.deepEqual(inspect(forged, { chain: b.chain }).wallet, { address, verified: false });
   });
 });
+
+describe('Quantum Shield', () => {
+  test('needs the date AND the shield key; binds the label', async () => {
+    const b = createBeacon();
+    const capsule = await seal('sealed for 2030', { unlockAt: inAMinute(), label: 'Long term', by: 'me', chain: b.chain, shield: true });
+    assert.match(capsule.shieldKey, /^LQS1-[A-Za-z0-9_-]{43}-[A-Za-z0-9_-]{4}$/);
+    assert.ok(!capsule.link.includes(capsule.shieldKey.slice(5, 20)), 'key never travels in the link');
+    b.state.published = Infinity;
+    const noKey = await open(capsule.link, { chain: b.chain, fetch: b.fetch });
+    assert.equal(noKey.shielded, true);
+    assert.equal(noKey.message, '');
+    const ok = await open(capsule.link, { chain: b.chain, fetch: b.fetch, shieldKey: capsule.shieldKey });
+    assert.equal(ok.message, 'sealed for 2030');
+    const other = await seal('x', { unlockAt: inAMinute(), chain: b.chain, shield: true });
+    await rejectsWith(open(capsule.link, { chain: b.chain, fetch: b.fetch, shieldKey: other.shieldKey }), 'BAD_SHIELD_KEY');
+    const typo = capsule.shieldKey.slice(0, -1) + (capsule.shieldKey.endsWith('A') ? 'B' : 'A');
+    await rejectsWith(open(capsule.link, { chain: b.chain, fetch: b.fetch, shieldKey: typo }), 'BAD_SHIELD_KEY');
+  });
+});

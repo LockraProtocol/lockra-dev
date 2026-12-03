@@ -157,6 +157,22 @@ try {
 
 The construction is compatible with [drand/tlock](https://github.com/drand/tlock) and uses the public `quicknet` network (3 second rounds).
 
+## Quantum Shield
+
+The timelock uses pairing-based cryptography (BLS12-381), like every tlock deployment and almost every blockchain today. A large enough quantum computer could break it, so a ciphertext stored now could in theory be read early in the future ("harvest now, decrypt later").
+
+For secrets that must stay closed for years, add the Quantum Shield:
+
+```js
+const capsule = await seal('Will for my kids', { unlockAt: '2035-01-01', shield: true });
+// capsule.link       → share or store as usual
+// capsule.shieldKey  → LQS1-… keep it apart from the link
+
+const r = await open(capsule.link, { shieldKey: capsule.shieldKey });
+```
+
+The shield is an inner layer that only uses symmetric cryptography: a 256-bit key from the CSPRNG, HKDF-SHA-256 (RFC 5869) with a fresh 128-bit salt, and AES-256-GCM with a 96-bit nonce. The capsule label and author are bound as associated data. Grover's algorithm at most halves the effective strength of a symmetric key, so a 256-bit key keeps a 128-bit security margin against quantum attacks. Reading a shielded capsule needs both the drand round and the shield key. Lose the key and the capsule can never be opened.
+
 ## Security notes
 
 - Security relies on the drand network: no threshold of its operators colluding to sign a future round early. This is the same assumption made by every tlock deployment.

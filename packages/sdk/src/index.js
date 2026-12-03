@@ -12,6 +12,9 @@ import { LockraError } from './errors.js';
 export { QUICKNET, LockraError, MAX_FILE_BYTES, DEFAULT_BASE_URL };
 export { roundAt, timeOfRound, fetchSignature, verifyBeaconSignature, toLink, parseCapsule, walletMessage, recoverAddress };
 
+export { newShieldKey, shieldLock, shieldUnlock } from './shield.js';
+import { newShieldKey as _newShieldKey, shieldLock as _shieldLock, shieldUnlock as _shieldUnlock } from './shield.js';
+const AADof = (label, by) => (label || '') + '\u0000' + (by || '');
 export const MAX_MESSAGE_LENGTH = 10_000;
 export const MAX_LABEL_LENGTH = 80;
 export const MAX_BY_LENGTH = 40;
@@ -75,9 +78,15 @@ export async function seal(message, options = {}) {
   arg(message.length <= MAX_MESSAGE_LENGTH, `\`message\` must be at most ${MAX_MESSAGE_LENGTH} characters.`);
   const { label, by } = meta(options);
   const unlockSec = resolveUnlock(options, chain);
-  const payload = { m: message, by, at: Math.floor(Date.now() / 1000) };
+  let payload = { m: message, by, at: Math.floor(Date.now() / 1000) };
+  let shieldKey;
+  if (options.shield) { // post-quantum inner layer: AES-256-GCM under a 256-bit key only the caller holds
+    shieldKey = await _newShieldKey();
+    payload = { qs: await _shieldLock({ m: message }, shieldKey, AADof(label, by)), by, at: payload.at };
+  }
   const token = await sealToken(payload, unlockSec, { label, by, chain });
-  return capsuleOf({ token, label, by }, chain, baseUrl);
+  const capsule = capsuleOf({ token, label, by }, chain, baseUrl);
+  return shieldKey ? { ...capsule, shieldKey } : capsule;
 }
 
 /**
@@ -168,7 +177,12 @@ export async function open(input, options = {}) {
   const { round, unlockAt } = decodeToken(ref.token, chain);
   const sig = await resolveSignature(round, unlockAt, { ...options, chain });
   if (!sig) return sealedResult(ref, round, unlockAt);
-  const payload = await openToken(ref.token, sig, { label: ref.label, by: ref.by, chain });
+  let payload = await openToken(ref.token, sig, { label: ref.label, by: ref.by, chain });
+  if (payload.qs) {
+    if (!options.shieldKey) return { ...openedResult(ref, round, unlockAt, { ...payload, m: '' }), shielded: true };
+    try { payload = { ...payload, qs: undefined, ...(await _shieldUnlock(payload.qs, options.shieldKey, AADof(ref.label, ref.by))) }; }
+    catch (e) { throw new LockraError('BAD_SHIELD_KEY', e.message); }
+  }
   return openedResult(ref, round, unlockAt, payload);
 }
 
