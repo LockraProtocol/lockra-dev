@@ -5,6 +5,7 @@
  * - INVALID_ARGUMENT    a parameter is missing or out of range
  * - TAMPERED            the capsule, its label or signer name, or the sealed file was altered
  * - BAD_SIGNATURE       a beacon signature does not match the capsule round
+ * - BAD_SHIELD_KEY      the Quantum Shield key is missing a character or does not match
  * - BEACON_UNREACHABLE  no drand relay could be reached
  * - TIMEOUT             `open({ wait: true })` gave up before the capsule unlocked
  * - INTERNAL            an unexpected internal failure

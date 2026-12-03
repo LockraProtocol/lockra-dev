@@ -56,6 +56,8 @@ export type SealOptions = UnlockTime &
     by?: string;
     /** Base URL for the generated link. Defaults to https://lockra.buzz/ */
     baseUrl?: string;
+    /** Quantum Shield (seal() only): add a post-quantum inner layer (HKDF-SHA-256 + AES-256-GCM, 256-bit key). The result includes `shieldKey`. */
+    shield?: boolean;
   };
 
 export type SealFileOptions = SealOptions & {
@@ -117,6 +119,8 @@ export interface FileInfo {
 
 export interface OpenedResult {
   status: 'opened';
+  /** True when the capsule has a Quantum Shield and no `shieldKey` was given. */
+  shielded?: boolean;
   message: string;
   round: number;
   unlockAt: Date;
@@ -136,6 +140,8 @@ export interface OpenedFileResult extends Omit<OpenedResult, 'file'> {
 export type OpenResult = SealedResult | OpenedResult;
 
 export interface OpenOptions extends CommonOptions {
+  /** Key of a Quantum Shield capsule (`LQS1-…`). Without it, a shielded capsule opens with `shielded: true` and an empty message. */
+  shieldKey?: string;
   /** Keep waiting until the capsule unlocks instead of returning `sealed`. */
   wait?: boolean;
   /** Give up waiting after this many milliseconds (throws TIMEOUT). */
@@ -154,7 +160,14 @@ export type CapsuleInput = string | Pick<Capsule, 'token'> & Partial<Pick<Capsul
 export type BinaryInput = Uint8Array | ArrayBuffer | ArrayBufferView | Blob;
 
 /** Seal a text message until a moment in the future. */
-export declare function seal(message: string, options: SealOptions): Promise<Capsule>;
+export declare function seal(message: string, options: SealOptions): Promise<Capsule & { shieldKey?: string }>;
+
+/** Create a Quantum Shield key (`LQS1-<256-bit key>-<checksum>`). */
+export declare function newShieldKey(): Promise<string>;
+/** Encrypt a JSON value under a shield key. */
+export declare function shieldLock(inner: unknown, key: string, aad?: string): Promise<{ v: 1; alg: string; s: string; iv: string; ct: string }>;
+/** Decrypt a shield box. */
+export declare function shieldUnlock(box: { v: 1; s: string; iv: string; ct: string }, key: string, aad?: string): Promise<any>;
 
 /** Seal a file (up to 25 MB). Returns the capsule and the `.lockra` file bytes. */
 export declare function sealFile(data: BinaryInput, options: SealFileOptions): Promise<{ capsule: Capsule; file: Uint8Array }>;

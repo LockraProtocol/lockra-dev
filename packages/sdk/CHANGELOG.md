@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Quantum Shield: `seal(message, { shield: true })` adds a post-quantum inner layer (HKDF-SHA-256 + AES-256-GCM under a 256-bit key) and returns `shieldKey`. `open(link, { shieldKey })` removes it. Same format as lockra.buzz.
+- New error code `BAD_SHIELD_KEY`.
+
 ## 1.0.2
 
 - First release published from GitHub Actions with npm Trusted Publishing.
