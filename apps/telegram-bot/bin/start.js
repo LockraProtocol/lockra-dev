@@ -19,6 +19,7 @@ import { createSports } from '../src/sports.js';
 import { createArena, arenaFile } from '../src/arena.js';
 import { createBurners, burnersFile, runWeekly } from '../src/burners.js';
 import { createNewYear, newYearFile } from '../src/newyear.js';
+import { createFloor } from '../src/floor.js';
 
 const log = (msg) => console.log(`[lockra-bot] ${new Date().toISOString()} ${msg}`);
 
@@ -217,7 +218,10 @@ const newyear = process.env.NEWYEAR !== '0' ? createNewYear({
   file: newYearFile(process.env.NEWYEAR_FILE || join(dirname(predictionsFile), 'newyear.json')),
 }) : null;
 newyear?.run({ signal: controller.signal }).catch((e) => log(`newyear stopped: ${e.message}`));
-const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear });
+// /floor: the live floor read from FoboHook, priced with the ETH price and the DexScreener market price.
+const floorMarket = createMarket(tokenAddress);
+const floor = createFloor({ rpc, token: tokenAddress, ethUsd: createEthPrice(explorer, fetch, tokenAddress), price: floorMarket.price });
+const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear, floor });
 
 log(`@${me.username} is running`);
 await telegram.poll(bot.handleUpdate, { signal: controller.signal, log });
