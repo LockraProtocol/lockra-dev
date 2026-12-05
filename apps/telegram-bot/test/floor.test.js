@@ -64,3 +64,24 @@ test('createFloor returns null when nothing can be read', async () => {
   const floor = createFloor({ rpc: async () => '0x', token: TOKEN });
   assert.equal(await floor.text(), null);
 });
+
+test('createFloor uses fobo floor API when a key is set', async () => {
+  let seen = null;
+  const fetch = async (url, init) => { seen = { url, auth: init.headers.authorization }; return { ok: true, json: async () => ({ pair: { symbol: 'ETH' }, floorPrice: { quote: '0.000000026', usd: '0.0000366587' }, floorMcapUsd: '36658.71', floorQuote: '5.2586', priceUsd: '0.0000406530', aboveFloorPct: '10.8959' }) }; };
+  const rpc = async () => { throw new Error('should not read the chain'); };
+  const html = await createFloor({ rpc, token: TOKEN, apiKey: 'k', fetch }).text();
+  assert.equal(seen.url, `https://fobo.fun/api/v1/tokens/${TOKEN}/floor`);
+  assert.equal(seen.auth, 'Bearer k');
+  assert.match(html, /Floor price: <b>\$0\.00003666<\/b>/);
+  assert.match(html, /Floor market cap: <b>\$36\.7K<\/b>/);
+  assert.match(html, /Backing the floor: <b>5\.259 ETH<\/b>/);
+  assert.match(html, /\+11% above the floor/);
+});
+
+test('createFloor falls back to the chain when the API fails', async () => {
+  const fetch = async () => ({ ok: false, status: 503 });
+  const rpc = async () => '0x' + w(200000) + w(sqrtAt(200000)) + w(10n ** 27n);
+  const f = await createFloor({ rpc, token: TOKEN, apiKey: 'k', fetch, ethUsd: async () => 3000 }).load();
+  assert.equal(f.quote, 'ETH');
+  assert.ok(f.priceUsd > 0);
+});
