@@ -43,6 +43,7 @@ export const COMMANDS = [
   { command: 'me', description: 'Your GM streak and badges' },
   { command: 'raffle', description: 'Current raffle: tickets, burns and countdown' },
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
+  { command: 'floor', description: '$LOCKRA floor price, live from fobo' },
   { command: 'help', description: 'How LOCKRA works' },
 ];
 
@@ -120,7 +121,7 @@ const ERRORS = {
  *   scores?: { vote: Function, leaderboardText: Function },
  * }} options
  */
-export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null, newyear = null }) {
+export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null, newyear = null, floor = null }) {
   const seals = new Map(); // userId -> timestamps (ms), in memory only
   // Welcome: one message per burst of joins (raids stay quiet), the previous welcome is deleted.
   const welcomeState = new Map(); // chatId -> { at, messageId }
@@ -393,6 +394,11 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
           if (!burners) return await reply(msg, '🔥 The burn leaderboard is not available right now.');
           const html = await burners.board().catch((e) => { log(`burners: ${e.message}`); return null; });
           return await reply(msg, html || '🔥 Could not load the burn history right now. Try again in a minute.', { link_preview_options: { is_disabled: true } });
+        }
+        case 'floor': {
+          const html = floor ? await floor.text().catch((e) => { log(`/floor: ${e.message}`); return null; }) : null;
+          if (!html) return await reply(msg, '🛡️ Could not read the floor right now. Try again in a minute.');
+          return await reply(msg, html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛒 Buy $LOCKRA', url: buyUrl || `https://fobo.fun/?token=${token}` }]] } });
         }
         case 'arena':
           if (!arena) return await reply(msg, '⚔️ <b>LOCKRA Arena</b> is coming soon: rock, paper, scissors for $LOCKRA, settled on-chain.');
