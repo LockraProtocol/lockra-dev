@@ -98,7 +98,7 @@ export function createFloor(o) {
       f.mcapUsd != null ? `Floor market cap: <b>${usd(f.mcapUsd)}</b>` : null,
       market ? `Current price: <b>${usd(market)}</b>${above != null && above >= 0 ? ` (+${above.toFixed(above < 10 ? 1 : 0)}% above the floor)` : ''}` : null,
       '',
-      'On fobo, the floor only moves up. Every trade raises it, and any holder can always sell down to it. 📈',
+      'On fobo, the floor only moves up. Every trade raises it. 📈',
     ].filter((l) => l != null).join('\n');
   }
 
