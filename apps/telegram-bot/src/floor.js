@@ -5,6 +5,9 @@
 // once per block, never lowered (github.com/fobodotfun/contracts). FoboHook.floorOf(key) returns the
 // floor tick, the worst-case price at the band's far edge and the circulating supply, so the floor
 // price and the floor market cap need nothing but one eth_call.
+//
+// When FOBO_API_KEY is set, the bot asks fobo's own floor API first (the numbers fobo.fun shows) and
+// reads the chain only if the API is down. The key stays in the server's environment.
 
 export const FOBO_HOOK = '0x0af57f62982d03066ef917acad87f771c06528ec';
 const FLOOR_OF = '0xfb16a3a9'; // floorOf((address,address,uint24,int24,address))
@@ -70,9 +73,25 @@ export function createFloor(o) {
     return f && f.circulating > 0n && f.sqrtPriceX96 > 0n ? f : null;
   }
 
-  /** { quote, priceQuote, priceUsd, mcapUsd, circulating, tickF } or null when the pool cannot be read. */
+  /** fobo's floor API: { quote, priceQuote, priceUsd, mcapUsd, backing, marketUsd, abovePct } or null. */
+  async function fromApi() {
+    if (!o.apiKey) return null;
+    const doFetch = o.fetch || globalThis.fetch;
+    const url = `${o.apiUrl || 'https://fobo.fun/api/v1'}/tokens/${o.token}/floor`;
+    const r = await doFetch(url, { headers: { authorization: `Bearer ${o.apiKey}`, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`fobo api ${r.status}`);
+    const j = await r.json();
+    const n = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const priceUsd = n(j?.floorPrice?.usd);
+    if (priceUsd == null) throw new Error('fobo api: no floor price');
+    return { quote: j?.pair?.symbol || 'ETH', priceQuote: n(j?.floorPrice?.quote), priceUsd, mcapUsd: n(j.floorMcapUsd), backing: n(j.floorQuote), marketUsd: n(j.priceUsd), abovePct: n(j.aboveFloorPct), source: 'fobo' };
+  }
+
+  /** { quote, priceQuote, priceUsd, mcapUsd, ... } or null when the floor cannot be read. */
   async function load() {
     if (cache && now() - at < (o.cacheMs ?? 15_000)) return cache;
+    const api = await fromApi().catch((e) => { o.log?.(`floor api: ${e.message}`); return null; });
+    if (api) { cache = api; at = now(); return cache; }
     let f = null;
     if (quote) f = await read(quote);
     else for (const q of QUOTES) { f = await read(q).catch(() => null); if (f) { quote = q; break; } }
@@ -90,12 +109,13 @@ export function createFloor(o) {
   async function text() {
     const f = await load();
     if (!f) return null;
-    const market = o.price ? await o.price().catch(() => null) : null;
-    const above = market && f.priceUsd ? (market / f.priceUsd - 1) * 100 : null;
+    const market = f.marketUsd ?? (o.price ? await o.price().catch(() => null) : null);
+    const above = f.abovePct ?? (market && f.priceUsd ? (market / f.priceUsd - 1) * 100 : null);
     return [
       `🛡️ <b>${symbol} Floor</b> · live`, '',
       `Floor price: <b>${f.priceUsd != null ? usd(f.priceUsd) : `${f.priceQuote.toPrecision(4)} ${f.quote}`}</b>`,
       f.mcapUsd != null ? `Floor market cap: <b>${usd(f.mcapUsd)}</b>` : null,
+      f.backing != null ? `Backing the floor: <b>${f.backing.toFixed(f.backing < 10 ? 3 : 2)} ${f.quote}</b>` : null,
       market ? `Current price: <b>${usd(market)}</b>${above != null && above >= 0 ? ` (+${above.toFixed(above < 10 ? 1 : 0)}% above the floor)` : ''}` : null,
       '',
       'On fobo, the floor only moves up. Every trade raises it. 📈',

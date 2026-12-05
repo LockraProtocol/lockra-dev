@@ -220,7 +220,7 @@ const newyear = process.env.NEWYEAR !== '0' ? createNewYear({
 newyear?.run({ signal: controller.signal }).catch((e) => log(`newyear stopped: ${e.message}`));
 // /floor: the live floor read from FoboHook, priced with the ETH price and the DexScreener market price.
 const floorMarket = createMarket(tokenAddress);
-const floor = createFloor({ rpc, token: tokenAddress, ethUsd: createEthPrice(explorer, fetch, tokenAddress), price: floorMarket.price });
+const floor = createFloor({ rpc, token: tokenAddress, apiKey: process.env.FOBO_API_KEY || '', log, ethUsd: createEthPrice(explorer, fetch, tokenAddress), price: floorMarket.price });
 const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear, floor });
 
 log(`@${me.username} is running`);
