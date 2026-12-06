@@ -99,7 +99,9 @@ export function createFloor(o) {
     const priceQuote = floorPrice(f.sqrtPriceX96, decimals, quote.decimals);
     const quoteUsd = quote.usd ?? (o.ethUsd ? await o.ethUsd().catch(() => null) : null);
     const priceUsd = quoteUsd ? priceQuote * quoteUsd : null;
-    const circ = Number(f.circulating) / 10 ** decimals;
+    // Floor market cap = floor price × total supply, as fobo.fun shows it.
+    const ts = await o.rpc('eth_call', [{ to: o.token, data: '0x18160ddd' }, 'latest']).catch(() => null);
+    const circ = Number(ts && String(ts).length > 2 ? BigInt(ts) : f.circulating) / 10 ** decimals;
     cache = { quote: quote.symbol, priceQuote, priceUsd, mcapUsd: priceUsd != null ? priceUsd * circ : null, circulating: circ, tickF: f.tickF };
     at = now();
     return cache;

@@ -38,12 +38,12 @@ test('usd formats tiny prices and market caps', () => {
 
 test('createFloor prices the ETH floor and compares it with the market', async () => {
   let calls = 0;
-  const rpc = async (m, [call]) => { calls++; assert.equal(m, 'eth_call'); assert.equal(call.to, FOBO_HOOK); return '0x' + w(200000) + w(sqrtAt(200000)) + w(900_000_000n * 10n ** 18n); };
+  const rpc = async (m, [call]) => { assert.equal(m, 'eth_call'); if (call.data === '0x18160ddd') return '0x' + w(10n ** 27n); calls++; assert.equal(call.to, FOBO_HOOK); return '0x' + w(200000) + w(sqrtAt(200000)) + w(900_000_000n * 10n ** 18n); };
   const floor = createFloor({ rpc, token: TOKEN, ethUsd: async () => 3000, price: async () => 3000 * 1.0001 ** -200000 * 1.5 });
   const f = await floor.load();
   assert.equal(f.quote, 'ETH');
   assert.ok(Math.abs(f.priceUsd / (3000 * 1.0001 ** -200000) - 1) < 1e-9);
-  assert.ok(Math.abs(f.mcapUsd / (f.priceUsd * 9e8) - 1) < 1e-9);
+  assert.ok(Math.abs(f.mcapUsd / (f.priceUsd * 1e9) - 1) < 1e-9); // total supply, not circulating
   const html = await floor.text();
   assert.match(html, /\$LOCKRA Floor/);
   assert.match(html, /Floor market cap: <b>\$/);
