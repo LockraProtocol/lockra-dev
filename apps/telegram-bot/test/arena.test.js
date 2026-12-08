@@ -55,3 +55,32 @@ test('draws report the shared move and no fee', async () => {
   assert.match(sent[0], /draw/);
   assert.match(sent[0], /Both picked ✋ Paper/);
 });
+
+test('a /challenge is matched to the next game with the same stake, and both names show in the result', async () => {
+  const { parseChallenge } = await import('../src/arena.js');
+  const sent = [];
+  let head = 100; const batches = [[created], [joined, rev1, rev2, won]];
+  const rpc = async (m) => (m === 'eth_blockNumber' ? '0x' + head.toString(16) : batches.shift() || []);
+  const arena = createArena({ address: '0x' + '9'.repeat(40), rpc, file: memoryArenaFile(), chats: ['g'], send: async (chat, html, buttons, extra) => { sent.push({ chat, html, buttons, extra }); } });
+  await arena.tick(); // start point
+  const c = parseChallenge('@bob 50k');
+  const ch = arena.challenge({ chat: 'g', from: '@ann', to: c.to, units: c.units, amount: c.amount });
+  assert.match(ch.html, /@ann challenges @bob/);
+  assert.equal(ch.buttons[0][0].url, 'https://lockra.buzz/arena?stake=50000');
+  await ch.record(42);
+  head = 110; await arena.tick();
+  const duel = sent.find((s) => /Duel ready/.test(s.html));
+  assert.ok(duel, 'duel reply sent');
+  assert.equal(duel.extra.reply_parameters.message_id, 42);
+  assert.equal(duel.buttons[0][0].url, 'https://lockra.buzz/arena?game=7');
+  head = 120; await arena.tick();
+  assert.match(sent.find((s) => /we have a winner/.test(s.html)).html, /@ann vs @bob/);
+});
+
+test('parseChallenge reads mentions, replies and k/m stakes, and rejects bad input', async () => {
+  const { parseChallenge } = await import('../src/arena.js');
+  assert.deepEqual(parseChallenge('5000 @bob').to, '@bob');
+  assert.equal(parseChallenge('2.5k', { username: 'ann' }).amount, 2500);
+  assert.ok(parseChallenge('@bob').error);
+  assert.ok(parseChallenge('@bob 0.5').error);
+});

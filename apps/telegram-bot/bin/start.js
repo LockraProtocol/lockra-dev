@@ -20,6 +20,7 @@ import { createArena, arenaFile } from '../src/arena.js';
 import { createBurners, burnersFile, runWeekly } from '../src/burners.js';
 import { createNewYear, newYearFile } from '../src/newyear.js';
 import { createFloor } from '../src/floor.js';
+import { runFloorAlerts, floorWatchFile } from '../src/floorwatch.js';
 
 const log = (msg) => console.log(`[lockra-bot] ${new Date().toISOString()} ${msg}`);
 
@@ -194,7 +195,7 @@ const arena = /^0x[0-9a-fA-F]{40}$/.test(arenaAddress) ? createArena({
   rpc: (m, p) => rpc(m, p),
   file: arenaFile(process.env.ARENA_FILE || join(dirname(predictionsFile), 'arena.json')),
   chats: (process.env.ARENA_CHAT_IDS || process.env.ALERT_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean),
-  send: (chat_id, html, inline_keyboard) => telegram.call('sendMessage', { chat_id, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard } }),
+  send: (chat_id, html, inline_keyboard, extra = {}) => telegram.call('sendMessage', { chat_id, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard }, ...extra }),
   site: process.env.ARENA_URL || 'https://lockra.buzz/arena',
   explorer,
   log,
@@ -221,6 +222,15 @@ newyear?.run({ signal: controller.signal }).catch((e) => log(`newyear stopped: $
 // /floor: the live floor read from FoboHook, priced with the ETH price and the DexScreener market price.
 const floorMarket = createMarket(tokenAddress);
 const floor = createFloor({ rpc, token: tokenAddress, apiKey: process.env.FOBO_API_KEY || '', log, ethUsd: createEthPrice(explorer, fetch, tokenAddress), price: floorMarket.price });
+// Floor alerts: tell the group each time the $LOCKRA floor climbs another FLOOR_ALERT_PCT (default 5%, 0 turns it off).
+const floorAlertPct = Number(process.env.FLOOR_ALERT_PCT ?? 5);
+const floorChats = (process.env.FLOOR_CHAT_IDS || process.env.ALERT_CHAT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+if (floorAlertPct > 0 && floorChats.length) {
+  runFloorAlerts({ floor, file: floorWatchFile(process.env.FLOOR_FILE || join(dirname(predictionsFile), 'floor.json')), chats: floorChats, pct: floorAlertPct,
+    send: (chat_id, html) => telegram.call('sendMessage', { chat_id, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛒 Buy $LOCKRA', url: process.env.BUY_URL || `https://fobo.fun/?token=${tokenAddress}` }]] } }),
+    signal: controller.signal, log }).catch((e) => log(`floor alerts stopped: ${e.message}`));
+  log(`floor alerts on (+${floorAlertPct}%)`);
+}
 const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear, floor });
 
 log(`@${me.username} is running`);
