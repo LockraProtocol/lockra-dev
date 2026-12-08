@@ -12,6 +12,7 @@ Seal and open LOCKRA time capsules without leaving Telegram. Built on [lockra-sd
 | `/leaderboard` | Anywhere | Best prediction callers, judged by the group (`/top` also works). |
 | `/raffle` | Anywhere | Raffle tickets, wallets, burned amount and countdown, live from the explorer. |
 | `/lockra` | Anywhere | $LOCKRA price, market cap, liquidity, volume, burns, Arena and quick links. |
+| `/challenge @user 5000` | Group | Calls someone out to an Arena duel. The bot replies with the game link once the challenger opens a game with that stake, and names both players in the result. |
 | `/floor` | Anywhere | The live $LOCKRA floor from fobo's floor API (set `FOBO_API_KEY`), or read from FoboHook: floor price, floor market cap and how far the price sits above it. |
 | `/help` | Anywhere | How LOCKRA works. |
 | `/chatid` | Anywhere | Shows the chat id, for setting up alerts. Not listed in the menu. |
@@ -120,3 +121,7 @@ Sealed calls with a public track record (lockra.buzz/kols).
 - `/kols` shows the season ranking. Seasons are calendar months (UTC); the winner is crowned KOL of the month.
 - Badges: verified, holder tiers (250K / 1M / 5M $LOCKRA in the KOL wallet), sniper, on fire, diamond hands, KOL of the month.
 - Data lives in `kols.json` next to the predictions file (or `KOLS_FILE`). If `PORT` is set, the bot serves it read-only at `/kols.json` for the website.
+
+### Floor alerts
+
+The bot posts to the alert chats each time the $LOCKRA floor climbs another `FLOOR_ALERT_PCT` percent (default 5, `0` turns it off), with a 30 minute cooldown. The floor is tracked in ETH, so ETH's own price moves never trigger it. State lives in `floor.json` next to the other data files.

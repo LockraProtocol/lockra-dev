@@ -7,6 +7,7 @@
 import { seal, open, inspect, LockraError } from 'lockra-sdk';
 import { parseWhen, findCapsule, parseCommand, humanDuration, formatDate } from './parse.js';
 import { voteKeyboard } from './scores.js';
+import { parseChallenge } from './arena.js';
 
 export const MAX_MESSAGE = 1000;
 export const SEALS_PER_HOUR = 10;
@@ -44,6 +45,7 @@ export const COMMANDS = [
   { command: 'raffle', description: 'Current raffle: tickets, burns and countdown' },
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
   { command: 'floor', description: '$LOCKRA floor price, live from fobo' },
+  { command: 'challenge', description: 'Challenge someone to an Arena duel: /challenge @user 5000' },
   { command: 'help', description: 'How LOCKRA works' },
 ];
 
@@ -73,7 +75,7 @@ const HELP = [
   '',
   '<b>GM streaks</b>: say gm in the group every day. 7 days 🥉, 14 days 🥈, 30 days 🥇 + GM Legend title. Every day counts, no resets. /streaks · /me',
   '',
-  '<b>Arena</b>: /arena for rock, paper, scissors duels in $LOCKRA and the champions board.',
+  '<b>Arena</b>: /arena for rock, paper, scissors duels in $LOCKRA and the champions board. /challenge @user 5000 to call someone out.',
   '🎆 <b>2027 Capsule</b>: /2027 seals a message for the new year. I open them all live in the group at midnight.',
   '<b>Burners</b>: /burners for the top $LOCKRA burners, all time and this week. Top 5 posted every Sunday.',
   '',
@@ -399,6 +401,19 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
           const html = floor ? await floor.text().catch((e) => { log(`/floor: ${e.message}`); return null; }) : null;
           if (!html) return await reply(msg, '🛡️ Could not read the floor right now. Try again in a minute.');
           return await reply(msg, html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛒 Buy $LOCKRA', url: buyUrl || `https://fobo.fun/?token=${token}` }]] } });
+        }
+        case 'challenge':
+        case 'duel': {
+          if (!arena) return await reply(msg, '⚔️ The Arena is not live yet.');
+          if (msg.chat.type === 'private') return await reply(msg, '⚔️ Challenges happen in the group, so everyone can watch. Send /challenge @username 5000 there.');
+          const c = parseChallenge(cmd.args, msg.reply_to_message?.from);
+          if (c.error) return await reply(msg, c.error);
+          const from = msg.from?.username ? `@${msg.from.username}` : (msg.from?.first_name || 'Someone').slice(0, 32);
+          if (from.toLowerCase() === c.to.toLowerCase()) return await reply(msg, 'You cannot challenge yourself 😅');
+          const ch = arena.challenge({ chat: msg.chat.id, from, to: c.to, units: c.units, amount: c.amount });
+          const res = await call('sendMessage', { chat_id: msg.chat.id, text: ch.html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: ch.buttons } });
+          await ch.record(res?.message_id || 0);
+          return;
         }
         case 'arena':
           if (!arena) return await reply(msg, '⚔️ <b>LOCKRA Arena</b> is coming soon: rock, paper, scissors for $LOCKRA, settled on-chain.');
