@@ -1,0 +1,11 @@
+{
+  "name": "lockra-registry",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LOCKRA Verified: a free registry where projects publish their official details and prove they own them.",
+  "license": "MIT",
+  "author": "LOCKRA (https://lockra.buzz)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/server.js", "test": "node --test test/registry.test.js" }
+}
