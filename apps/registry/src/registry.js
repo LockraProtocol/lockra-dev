@@ -136,15 +136,28 @@ export function createRegistry(o) {
     p.updatedAt = now(); await o.store.save(); return p;
   }
 
+  /** Fetch JSON from the explorer, retrying once; an HTML or error page becomes a clear message instead of a parse error. */
+  async function explorerJson(url) {
+    for (let i = 0; i < 2; i++) {
+      try {
+        const r = await doFetch(url, { headers: { accept: 'application/json', 'user-agent': 'LOCKRA-Verified/1.0' }, signal: AbortSignal.timeout(12_000) });
+        const text = await r.text();
+        if (r.status === 404) throw Object.assign(new Error('The explorer does not know this address yet. Check the contract address and try again.'), { final: true });
+        if (r.ok) { try { return JSON.parse(text); } catch { /* HTML page, retry */ } }
+      } catch (e) { if (e.final) throw e; }
+      await new Promise((res) => setTimeout(res, 1500));
+    }
+    throw new Error('The explorer is busy right now. Try again in a minute, or prove the website instead.');
+  }
   /** Token check: the owner wallet must be the wallet that sent the contract's creation transaction. */
   async function verifyToken(slug) {
     const p = await get(slug); if (!p.ca) throw new Error('Add the contract address first.');
     const ex = CHAINS[p.chain].explorer;
-    const a = await (await doFetch(`${ex}/api/v2/addresses/${p.ca}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12_000) })).json();
+    const a = await explorerJson(`${ex}/api/v2/addresses/${p.ca}`);
     if (!a?.is_contract) throw new Error('That address is not a contract on ' + CHAINS[p.chain].name + '.');
     let creator = String(a.creator_address_hash || '').toLowerCase();
     if (a.creation_transaction_hash || a.creation_tx_hash) {
-      const tx = await (await doFetch(`${ex}/api/v2/transactions/${a.creation_transaction_hash || a.creation_tx_hash}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12_000) })).json();
+      const tx = await explorerJson(`${ex}/api/v2/transactions/${a.creation_transaction_hash || a.creation_tx_hash}`);
       const from = String(tx?.from?.hash || '').toLowerCase(); if (from) creator = from;
     }
     p.creator = creator || null;
