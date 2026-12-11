@@ -44,7 +44,7 @@ test('only the owner can update; roadmap steps are append-only and logged', asyn
 
 test('token is verified only when the owner wallet created the contract', async () => {
   const ca = '0x' + '1'.repeat(40);
-  const fetch = async (u) => ({ json: async () => (u.includes('/addresses/') ? { is_contract: true, creation_transaction_hash: '0xabc' } : { from: { hash: alice.addr } }) });
+  const fetch = async (u) => ({ ok: true, status: 200, text: async () => JSON.stringify(u.includes('/addresses/') ? { is_contract: true, creation_transaction_hash: '0xabc' } : { from: { hash: alice.addr } }) });
   const r = createRegistry({ store: memStore(), images: memImages(), fetch });
   await r.create({ ...signed(alice, 'create', 'wanted'), project: { name: 'WANTED', ca } });
   const p = await r.verifyToken('wanted'); assert.ok(p.checks.token); assert.equal(p.creator, alice.addr);
@@ -91,4 +91,11 @@ test('HTTP API: create, read, list, admin guarded', async () => {
     assert.equal((await fetch(base + '/api/projects/nope')).status, 404);
     assert.match(await (await fetch(base + '/api/badge/lockra.svg')).text(), /<svg/);
   } finally { srv.close(); }
+});
+
+test('token check explains an explorer HTML page instead of a JSON parse error', async () => {
+  const fetch = async () => ({ ok: true, status: 200, text: async () => '<!DOCTYPE html><html></html>' });
+  const r = createRegistry({ store: memStore(), images: memImages(), fetch });
+  await r.create({ ...signed(alice, 'create', 'busy'), project: { name: 'Busy', ca: '0x' + '2'.repeat(40) } });
+  await assert.rejects(r.verifyToken('busy'), /explorer is busy/);
 });
