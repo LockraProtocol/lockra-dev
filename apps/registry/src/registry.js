@@ -44,6 +44,8 @@ const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/
 const url = (s) => { s = clean(s, 200); if (!s) return ''; if (!/^https?:\/\//i.test(s)) s = 'https://' + s; try { const u = new URL(s); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href.replace(/\/$/, '') : ''; } catch { return ''; } };
 const handle = (s) => { s = clean(s, 120).replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, '').replace(/^https?:\/\/t\.me\//i, '').replace(/^@/, '').split(/[/?#]/)[0]; return /^[A-Za-z0-9_]{2,40}$/.test(s) ? s : ''; };
 export const CHAINS = { robinhood: { name: 'Robinhood Chain', explorer: 'https://robinhoodchain.blockscout.com' } };
+const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+const ZERO_TOPIC = '0x' + '0'.repeat(64);
 
 /** Validate the public fields of a project. Throws with a readable message. */
 export function cleanProject(p) {
@@ -150,8 +152,30 @@ export function createRegistry(o) {
     throw new Error('The explorer is busy right now. Try again in a minute, or prove the website instead.');
   }
   /** Token check: the owner wallet must be the wallet that sent the contract's creation transaction. */
-  async function verifyToken(slug) {
+  async function rpc(method, params) {
+    const r = await doFetch(o.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(12_000) });
+    const j = await r.json(); if (j.error) throw new Error(j.error.message || 'RPC error'); return j.result;
+  }
+  /** Chain proof: the given transaction was sent by the owner and created the token (deploy or first mint from 0x0). */
+  async function creatorFromTx(p, txHash) {
+    if (!o.rpcUrl || !/^0x[0-9a-f]{64}$/i.test(String(txHash || ''))) return null;
+    const [tx, rc] = await Promise.all([rpc('eth_getTransactionByHash', [txHash]), rpc('eth_getTransactionReceipt', [txHash])]);
+    if (!tx || !rc || rc.status !== '0x1') return null;
+    const ca = p.ca.toLowerCase();
+    const created = String(rc.contractAddress || '').toLowerCase() === ca
+      || (rc.logs || []).some((l) => String(l.address).toLowerCase() === ca && l.topics?.[0] === TRANSFER && l.topics?.[1] === ZERO_TOPIC);
+    return created ? String(tx.from).toLowerCase() : null;
+  }
+  async function verifyToken(slug, body = {}) {
     const p = await get(slug); if (!p.ca) throw new Error('Add the contract address first.');
+    const viaTx = await creatorFromTx(p, body.tx).catch(() => null);
+    if (viaTx) {
+      p.creator = viaTx; const ok = viaTx === p.owner;
+      if (ok && !p.checks.token) { p.checks.token = now(); log(p, 'Token verified: created by the owner wallet'); }
+      await o.store.save();
+      if (!ok) throw new Error(`This token was created by ${viaTx.slice(0, 6)}…${viaTx.slice(-4)}, not by the owner wallet. Register the project with the wallet that launched the token.`);
+      return p;
+    }
     const ex = CHAINS[p.chain].explorer;
     const a = await explorerJson(`${ex}/api/v2/addresses/${p.ca}`);
     if (!a?.is_contract) throw new Error('That address is not a contract on ' + CHAINS[p.chain].name + '.');
