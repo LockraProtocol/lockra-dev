@@ -99,3 +99,18 @@ test('token check explains an explorer HTML page instead of a JSON parse error',
   await r.create({ ...signed(alice, 'create', 'busy'), project: { name: 'Busy', ca: '0x' + '2'.repeat(40) } });
   await assert.rejects(r.verifyToken('busy'), /explorer is busy/);
 });
+
+test('token check can use the creation transaction through the chain RPC', async () => {
+  const ca = '0x' + '3'.repeat(40), tx = '0x' + 'a'.repeat(64);
+  const pad = (a) => '0x' + '0'.repeat(24) + a.slice(2);
+  const fetch = async (u, init) => {
+    const { method } = JSON.parse(init.body);
+    const result = method === 'eth_getTransactionByHash' ? { from: alice.addr } : { status: '0x1', contractAddress: null, logs: [{ address: ca, topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', '0x' + '0'.repeat(64), pad(alice.addr)] }] };
+    return { json: async () => ({ result }) };
+  };
+  const r = createRegistry({ store: memStore(), images: memImages(), fetch, rpcUrl: 'https://rpc' });
+  await r.create({ ...signed(alice, 'create', 'rpc'), project: { name: 'Rpc', ca } });
+  assert.ok((await r.verifyToken('rpc', { tx })).checks.token);
+  await r.create({ ...signed(bob, 'create', 'rpc2'), project: { name: 'Rpc2', ca } });
+  await assert.rejects(r.verifyToken('rpc2', { tx }), /created by 0x/);
+});

@@ -71,7 +71,7 @@ export function createApp({ registry, images, adminKey = '', origins = ['https:/
       if (limited(ip, 30)) return send(429, { error: 'Too many requests. Wait a minute.' });
       const body = await readBody(req, 6_000_000);
       if (p[0] === 'api' && p[1] === 'projects' && !p[2]) return send(201, publicView(await registry.create(body), base));
-      if (p[0] === 'api' && p[1] === 'projects' && p[2] && p[3] === 'verify' && p[4] === 'token') return send(200, publicView(await registry.verifyToken(p[2]), base));
+      if (p[0] === 'api' && p[1] === 'projects' && p[2] && p[3] === 'verify' && p[4] === 'token') return send(200, publicView(await registry.verifyToken(p[2], body), base));
       if (p[0] === 'api' && p[1] === 'projects' && p[2] && p[3] === 'verify' && p[4] === 'website') return send(200, publicView(await registry.verifyWebsite(p[2]), base));
       if (p[0] === 'api' && p[1] === 'projects' && p[2] && p[3] === 'review') return send(200, publicView(await registry.requestReview(p[2], body), base));
       if (p[0] === 'api' && p[1] === 'projects' && p[2] && !p[3]) return send(200, publicView(await registry.update(p[2], body), base));
@@ -93,7 +93,7 @@ function readBody(req, max) {
 // Started directly: node src/server.js
 if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = process.env.DATA_DIR || '/data';
-  const registry = createRegistry({ store: fileStore(join(dir, 'registry.json')), images: imageDir(join(dir, 'img')) });
+  const registry = createRegistry({ rpcUrl: process.env.RPC_URL || 'https://rpc.mainnet.chain.robinhood.com', store: fileStore(join(dir, 'registry.json')), images: imageDir(join(dir, 'img')) });
   const app = createApp({ registry, images: imageDir(join(dir, 'img')), adminKey: process.env.ADMIN_KEY || '', origins: (process.env.ALLOWED_ORIGINS || 'https://lockra.buzz').split(',').map((s) => s.trim()), publicBase: process.env.PUBLIC_URL || '' });
   const port = Number(process.env.PORT || 8080);
   createServer(app).listen(port, () => console.log(`LOCKRA Verified registry on :${port}`));
