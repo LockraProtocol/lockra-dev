@@ -20,6 +20,7 @@ import { createArena, arenaFile } from '../src/arena.js';
 import { createBurners, burnersFile, runWeekly } from '../src/burners.js';
 import { createNewYear, newYearFile } from '../src/newyear.js';
 import { createFloor } from '../src/floor.js';
+import { createVerified } from '../src/verified.js';
 import { runFloorAlerts, floorWatchFile } from '../src/floorwatch.js';
 
 const log = (msg) => console.log(`[lockra-bot] ${new Date().toISOString()} ${msg}`);
@@ -221,6 +222,8 @@ const newyear = process.env.NEWYEAR !== '0' ? createNewYear({
 newyear?.run({ signal: controller.signal }).catch((e) => log(`newyear stopped: ${e.message}`));
 // /floor: the live floor read from FoboHook, priced with the ETH price and the DexScreener market price.
 const floorMarket = createMarket(tokenAddress);
+// /verified: the LOCKRA Verified directory, read from the public registry API.
+const verified = createVerified({ api: process.env.REGISTRY_URL || 'https://lockra.buzz' });
 const floor = createFloor({ rpc, token: tokenAddress, apiKey: process.env.FOBO_API_KEY || '', log, ethUsd: createEthPrice(explorer, fetch, tokenAddress), price: floorMarket.price });
 // Floor alerts: tell the group each time the $LOCKRA floor climbs another FLOOR_ALERT_PCT (default 5%, 0 turns it off).
 const floorAlertPct = Number(process.env.FLOOR_ALERT_PCT ?? 5);
@@ -231,7 +234,7 @@ if (floorAlertPct > 0 && floorChats.length) {
     signal: controller.signal, log }).catch((e) => log(`floor alerts stopped: ${e.message}`));
   log(`floor alerts on (+${floorAlertPct}%)`);
 }
-const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear, floor });
+const bot = createBot({ call: telegram.call, username: me.username, log, info, predictions: { chats: predictChats, store: predictionStore }, scores, kols, gm, token: tokenAddress, buyUrl: process.env.BUY_URL || '', reminders, daily, arena, burners, newyear, floor, verified });
 
 log(`@${me.username} is running`);
 await telegram.poll(bot.handleUpdate, { signal: controller.signal, log });

@@ -45,6 +45,7 @@ export const COMMANDS = [
   { command: 'raffle', description: 'Current raffle: tickets, burns and countdown' },
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
   { command: 'floor', description: '$LOCKRA floor price, live from fobo' },
+  { command: 'verified', description: 'All LOCKRA Verified projects' },
   { command: 'challenge', description: 'Challenge someone to an Arena duel: /challenge @user 5000' },
   { command: 'help', description: 'How LOCKRA works' },
 ];
@@ -123,7 +124,7 @@ const ERRORS = {
  *   scores?: { vote: Function, leaderboardText: Function },
  * }} options
  */
-export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null, newyear = null, floor = null }) {
+export function createBot({ call, username, sdkOptions = {}, now = Date.now, log = () => {}, info = null, predictions = null, scores = null, kols = null, gm = null, token = '0x2fc6de9c65a620f918ca7d1191d3afa495ca2898', buyUrl = '', reminders = null, daily = null, arena = null, burners = null, newyear = null, floor = null, verified = null }) {
   const seals = new Map(); // userId -> timestamps (ms), in memory only
   // Welcome: one message per burst of joins (raids stay quiet), the previous welcome is deleted.
   const welcomeState = new Map(); // chatId -> { at, messageId }
@@ -401,6 +402,11 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
           const html = floor ? await floor.text().catch((e) => { log(`/floor: ${e.message}`); return null; }) : null;
           if (!html) return await reply(msg, '🛡️ Could not read the floor right now. Try again in a minute.');
           return await reply(msg, html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛒 Buy $LOCKRA', url: buyUrl || `https://fobo.fun/?token=${token}` }]] } });
+        }
+        case 'verified': {
+          const html = verified ? await verified.text().catch((e) => { log(`/verified: ${e.message}`); return null; }) : null;
+          if (!html) return await reply(msg, '🛡️ Could not load the verified projects right now. Try again in a minute.');
+          return await reply(msg, html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛡️ Get verified', url: 'https://lockra.buzz/verify' }]] } });
         }
         case 'challenge':
         case 'duel': {
