@@ -46,6 +46,7 @@ export const COMMANDS = [
   { command: 'lockra', description: '$LOCKRA price, market cap and burned' },
   { command: 'floor', description: '$LOCKRA floor price, live from fobo' },
   { command: 'verified', description: 'All LOCKRA Verified projects' },
+  { command: 'check', description: 'Check any CA: is it LOCKRA Verified?' },
   { command: 'challenge', description: 'Challenge someone to an Arena duel: /challenge @user 5000' },
   { command: 'help', description: 'How LOCKRA works' },
 ];
@@ -70,7 +71,9 @@ const HELP = [
   'I announce it in the group, sealed. When the time comes, I reveal it there. Nobody can read or change it before then.',
   'Then the group votes: called it or missed it. The best callers top /leaderboard 🏆',
   '',
-  '<b>KOLs</b>: /kols for the ranking. KOLs apply with /kol in a private chat.',
+  '<b>Check a CA</b>: <code>/check 0x…</code> tells you if a token is LOCKRA Verified 🛡️',
+  '',
+    '<b>KOLs</b>: /kols for the ranking. KOLs apply with /kol in a private chat.',
   '',
   '<b>Daily Prediction</b>: every day at 10:00 CET: crypto up or down, or who wins a big football, tennis or basketball match. Votes are sealed. Correct calls climb the ranks: 🌱 Rookie (1) → 👁️ Seer (3) → 🔮 Oracle (7) → ⚡ Prophet (15) → 💎 Visionary (25) → ⏳ Timekeeper (40) → 👑 LOCKRA Legend (60), then /prestige. /rank · /ranks',
   '',
@@ -407,6 +410,14 @@ export function createBot({ call, username, sdkOptions = {}, now = Date.now, log
           const html = verified ? await verified.text().catch((e) => { log(`/verified: ${e.message}`); return null; }) : null;
           if (!html) return await reply(msg, '🛡️ Could not load the verified projects right now. Try again in a minute.');
           return await reply(msg, html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: '🛡️ Get verified', url: 'https://lockra.buzz/verify' }]] } });
+        }
+        case 'check': {
+          const src = cmd.args || msg.reply_to_message?.text || msg.reply_to_message?.caption || '';
+          if (!/0x[a-fA-F0-9]{40}/.test(src)) return await reply(msg, '🔍 Send a contract address: <code>/check 0x…</code>\nOr reply /check to a message that has one.');
+          const res = verified ? await verified.check(src).catch((e) => { log(`/check: ${e.message}`); return null; }) : null;
+          if (!res) return await reply(msg, '🔍 Could not check that contract right now. Try again in a minute.');
+          const btn = res.url ? { text: '🛡️ See the project', url: res.url } : { text: '🛡️ Get verified, free', url: 'https://lockra.buzz/verify' };
+          return await reply(msg, res.html, { link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[btn]] } });
         }
         case 'challenge':
         case 'duel': {
