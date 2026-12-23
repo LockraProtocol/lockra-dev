@@ -82,13 +82,21 @@ export function status(p) {
   return { token: !!c.token, website: !!c.website, x: !!c.x, telegram: !!c.telegram, verified: !p.revoked && owner && social, revoked: p.revoked || null };
 }
 
+/** Which X / Telegram reviews are still waiting for LOCKRA. */
+export function pendingReview(p) {
+  const r = p.review; const c = p.checks || {};
+  if (!r) return null;
+  const x = !!r.x && !c.x, telegram = !!r.telegram && !c.telegram;
+  return x || telegram ? { at: r.at, x, telegram } : null;
+}
+
 /** Public view: never the internals. */
 export function publicView(p, base = '') {
   const img = (k) => (p.images?.[k] ? `${base}/img/${p.images[k]}` : null);
   return {
     slug: p.slug, name: p.name, ticker: p.ticker, tagline: p.tagline, description: p.description, chain: p.chain, ca: p.ca, owner: p.owner,
     links: p.links, logo: img('logo'), banner: img('banner'), roadmap: p.roadmap, launch: p.launch, code: p.code,
-    status: status(p), createdAt: p.createdAt, updatedAt: p.updatedAt, history: p.history.slice(-30), fingerprint: fingerprint(p), creator: p.creator || null,
+    status: status(p), review: pendingReview(p), createdAt: p.createdAt, updatedAt: p.updatedAt, history: p.history.slice(-30), fingerprint: fingerprint(p), creator: p.creator || null,
   };
 }
 export const summary = (p, base) => { const v = publicView(p, base); return { slug: v.slug, name: v.name, ticker: v.ticker, tagline: v.tagline, logo: v.logo, status: v.status, ca: v.ca, createdAt: v.createdAt }; };
@@ -206,7 +214,13 @@ export function createRegistry(o) {
   /** Admin: approve X / Telegram after checking the code is posted, revoke or restore a badge. */
   async function admin(slug, { check, value = true, revoke, restore }) {
     const p = await get(slug);
-    if (check && ['x', 'telegram'].includes(check)) { p.checks[check] = value ? now() : false; log(p, `${check === 'x' ? 'X' : 'Telegram'} ${value ? 'verified' : 'unverified'} by LOCKRA`); }
+    if (check && ['x', 'telegram'].includes(check)) {
+      const label = check === 'x' ? 'X' : 'Telegram';
+      // Approving twice changes nothing: the first approval time and log entry stay.
+      if (value && !p.checks[check]) { p.checks[check] = now(); log(p, `${label} verified by LOCKRA`); }
+      if (!value && p.checks[check]) { p.checks[check] = false; log(p, `${label} unverified by LOCKRA`); }
+      if (p.review) p.review[check] = false;
+    }
     if (revoke) { p.revoked = { at: now(), reason: clean(revoke, 200) }; log(p, `Verification revoked: ${p.revoked.reason}`); }
     if (restore) { p.revoked = null; log(p, 'Verification restored'); }
     await o.store.save(); return p;
@@ -214,6 +228,9 @@ export function createRegistry(o) {
   /** Mark that the owner asked for an X / Telegram review. */
   async function requestReview(slug, req) {
     const p = await get(slug); own(p, { ...req, action: 'review' });
+    const want = { x: !!p.links.x && !p.checks.x, telegram: !!p.links.telegram && !p.checks.telegram };
+    if (!want.x && !want.telegram) throw new Error('Your official account is already approved.');
+    if (pendingReview(p)) throw new Error('Already sent. LOCKRA is reviewing your post.');
     p.review = { at: now(), x: !!p.links.x && !p.checks.x, telegram: !!p.links.telegram && !p.checks.telegram };
     log(p, 'Asked LOCKRA to review X / Telegram'); await o.store.save(); return p;
   }

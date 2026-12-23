@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { secp256k1 } from '../vendor/curves/secp256k1.js';
 import { keccak_256 } from '../vendor/hashes/sha3.js';
-import { createRegistry, actionMessage, recoverSigner, cleanProject, status, badgeSvg, slugify } from '../src/registry.js';
+import { createRegistry, actionMessage, recoverSigner, cleanProject, status, badgeSvg, slugify, pendingReview } from '../src/registry.js';
 import { createApp } from '../src/server.js';
 
 const enc = new TextEncoder();
@@ -69,6 +69,20 @@ test('badge needs an owner proof plus a social, and can be revoked', async () =>
   await r.admin('badge', { check: 'x' }); assert.equal(status(p).verified, true);
   assert.match(badgeSvg(p), /VERIFIED/);
   await r.admin('badge', { revoke: 'Rugged' }); assert.equal(status(p).verified, false); assert.match(badgeSvg(p), /REVOKED/);
+});
+
+test('review and approvals only count once', async () => {
+  const t0 = Date.now(); let t = t0; const r = createRegistry({ store: memStore(), images: memImages(), now: () => t });
+  const p = await r.create({ ...signed(alice, 'create', 'once'), project: { name: 'Once', links: { x: 'once', telegram: 'oncetg' } } });
+  await r.requestReview('once', signed(alice, 'review', 'once'));
+  assert.deepEqual(pendingReview(p), { at: t0, x: true, telegram: true });
+  await assert.rejects(r.requestReview('once', signed(alice, 'review', 'once')), /Already sent/);
+  await r.admin('once', { check: 'x' }); const first = p.checks.x; const logs = p.history.length;
+  t = t0 + 5000; await r.admin('once', { check: 'x' });
+  assert.equal(p.checks.x, first); assert.equal(p.history.length, logs);
+  assert.deepEqual(pendingReview(p), { at: t0, x: false, telegram: true });
+  await r.admin('once', { check: 'telegram' }); assert.equal(pendingReview(p), null);
+  await assert.rejects(r.requestReview('once', signed(alice, 'review', 'once')), /already approved/);
 });
 
 test('cleanProject rejects bad input and slugify is safe', () => {

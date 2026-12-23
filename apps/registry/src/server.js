@@ -17,7 +17,7 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
-import { createRegistry, publicView, summary, badgeSvg } from './registry.js';
+import { createRegistry, publicView, summary, badgeSvg, pendingReview } from './registry.js';
 
 export function fileStore(path) {
   let data = null; let chain = Promise.resolve();
@@ -64,7 +64,7 @@ export function createApp({ registry, images, adminKey = '', origins = ['https:/
         if (p[0] === 'api' && p[1] === 'projects' && p[2]) return send(200, publicView(await registry.get(p[2]), base));
         if (p[0] === 'api' && p[1] === 'ca' && p[2]) { const x = await registry.byCa(p[2]); return x ? send(200, summary(x, base)) : send(404, { error: 'No project has registered this contract yet.' }); }
         if (p[0] === 'api' && p[1] === 'badge' && p[2]) return send(200, badgeSvg(await registry.get(p[2].replace(/\.svg$/, ''))), 'image/svg+xml');
-        if (p[0] === 'api' && p[1] === 'admin' && p[2] === 'pending') { if (!isAdmin(req)) return send(401, { error: 'Admin only.' }); return send(200, { projects: (await registry.list({ all: true })).filter((x) => x.review && (x.review.x || x.review.telegram)).map((x) => publicView(x, base)) }); }
+        if (p[0] === 'api' && p[1] === 'admin' && p[2] === 'pending') { if (!isAdmin(req)) return send(401, { error: 'Admin only.' }); return send(200, { projects: (await registry.list({ all: true })).filter((x) => pendingReview(x)).map((x) => publicView(x, base)) }); }
         return send(404, { error: 'Not found' });
       }
       if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
